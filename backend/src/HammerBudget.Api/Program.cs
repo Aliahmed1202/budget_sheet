@@ -1,8 +1,15 @@
+using System.Threading.RateLimiting;
 using HammerBudget.Api.Middleware;
+using HammerBudget.Api.Security;
 using HammerBudget.Application;
+using HammerBudget.Application.Common.Interfaces;
 using HammerBudget.Infrastructure;
 using HammerBudget.Infrastructure.Persistence;
 using HammerBudget.Infrastructure.Persistence.Seeding;
+using HammerBudget.Infrastructure.Security;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 using Serilog.Formatting.Compact;
@@ -23,8 +30,71 @@ builder.Host.UseSerilog((context, services, configuration) =>
         .WriteTo.Console(new CompactJsonFormatter());
 });
 
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserService, HttpCurrentUserService>();
+
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer();
+
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<ITokenService>((options, tokenService) =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = tokenService.GetValidationParameters();
+    });
+
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
+builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
+builder.Services.AddAuthorization();
+
+string[] allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? ["http://localhost:3000"];
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("StrictSpaCors", policy =>
+    {
+        policy.WithOrigins(allowedOrigins)
+            .AllowCredentials()
+            .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+            .WithHeaders("Authorization", "Content-Type", "X-Requested-With", "X-Correlation-Id", "If-Match");
+    });
+});
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", httpContext =>
+    {
+        string ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: $"auth:{ip}",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            });
+    });
+
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+    {
+        string key = httpContext.User.Identity?.Name
+            ?? httpContext.Connection.RemoteIpAddress?.ToString()
+            ?? "anonymous";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: key,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 300,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            });
+    });
+});
 
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
@@ -52,6 +122,27 @@ if (args.Contains("--seed-reference", StringComparer.OrdinalIgnoreCase))
     return;
 }
 
+// Support one-shot CLI bootstrap: dotnet run -- --bootstrap-admin
+if (args.Contains("--bootstrap-admin", StringComparer.OrdinalIgnoreCase))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+    var bootstrap = scope.ServiceProvider.GetRequiredService<AdminBootstrapService>();
+    string email = Environment.GetEnvironmentVariable("BOOTSTRAP_ADMIN_EMAIL") ?? string.Empty;
+    string fullName = Environment.GetEnvironmentVariable("BOOTSTRAP_ADMIN_FULLNAME") ?? "System Administrator";
+    string password = Environment.GetEnvironmentVariable("BOOTSTRAP_ADMIN_PASSWORD") ?? string.Empty;
+    var (ok, msg) = await bootstrap.BootstrapAsync(email, fullName, password);
+    if (!ok)
+    {
+        Log.Error("Bootstrap failed: {Message}", msg);
+        Environment.ExitCode = 1;
+        return;
+    }
+    Log.Information("{Message}", msg);
+    return;
+}
+
 if (app.Configuration.GetValue<bool>("Database:AutoMigrateAndSeed"))
 {
     using var scope = app.Services.CreateScope();
@@ -74,6 +165,11 @@ else
 {
     app.UseHsts();
 }
+
+app.UseCors("StrictSpaCors");
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "Live", timestampUtc = DateTimeOffset.UtcNow }));
 

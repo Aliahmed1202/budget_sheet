@@ -6,10 +6,20 @@ namespace HammerBudget.Infrastructure.Persistence;
 
 public class AppDbContext : DbContext, IAppDbContext
 {
-    public AppDbContext(DbContextOptions<AppDbContext> options)
+    private readonly ICurrentUserService? _currentUser;
+
+    public AppDbContext(
+        DbContextOptions<AppDbContext> options,
+        ICurrentUserService? currentUser = null)
         : base(options)
     {
+        _currentUser = currentUser;
     }
+
+    private bool HasGlobalScope =>
+        _currentUser is null || !_currentUser.IsAuthenticated || _currentUser.IsGlobalScope;
+
+    private string? CurrentCountryCode => _currentUser?.CountryCode;
 
     public DbSet<Country> Countries => Set<Country>();
     public DbSet<CountryTaxFxRate> CountryTaxFxRates => Set<CountryTaxFxRate>();
@@ -64,5 +74,30 @@ public class AppDbContext : DbContext, IAppDbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        // BR-01: Object-level country scope and soft-delete filters
+        modelBuilder.Entity<Project>()
+            .HasQueryFilter(p => !p.IsDeleted && (HasGlobalScope || p.CountryCode == CurrentCountryCode));
+
+        modelBuilder.Entity<AnnualForecast>()
+            .HasQueryFilter(f => HasGlobalScope || f.CountryCode == CurrentCountryCode);
+
+        modelBuilder.Entity<MonthlyClose>()
+            .HasQueryFilter(m => HasGlobalScope || m.CountryCode == CurrentCountryCode);
+
+        modelBuilder.Entity<ReconciliationException>()
+            .HasQueryFilter(r => HasGlobalScope || r.CountryCode == CurrentCountryCode);
+
+        modelBuilder.Entity<IntegrationConnector>()
+            .HasQueryFilter(c => HasGlobalScope || c.CountryCode == CurrentCountryCode);
+
+        modelBuilder.Entity<IngestionBatch>()
+            .HasQueryFilter(b => HasGlobalScope || b.CountryCode == CurrentCountryCode);
+
+        modelBuilder.Entity<ForecastResourceLine>()
+            .HasQueryFilter(r => !r.IsDeleted);
+
+        modelBuilder.Entity<ForecastGaLine>()
+            .HasQueryFilter(g => !g.IsDeleted);
     }
 }

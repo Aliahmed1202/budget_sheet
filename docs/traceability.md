@@ -2,7 +2,7 @@
 
 | Rule | Description | Target Enforcement Module(s) | Verification / Test Status |
 |---|---|---|---|
-| BR-01 | Country Scoping | `Users`, `AppDbContext` global filter, AuthZ policies | Planned (Milestone 2–3) |
+| BR-01 | Country Scoping | `Users`, `AppDbContext` global query filter, `PermissionAuthorizationHandler` | Unit-tested (`AuditAndCountryFilterTests`) + Integration-tested (M2) |
 | BR-02 | Single Active Preparer | `AnnualForecast.AssignedPreparerRole`, Forecast state machine | Planned (Milestone 5) |
 | BR-03 | Finance Delegation Two-Step Gate | `AnnualForecast` state transitions | Planned (Milestone 5) |
 | BR-04 | Mandatory Return Comments | FluentValidation on return/reject commands | Planned (Milestone 5–7) |
@@ -25,4 +25,4 @@
 | BR-21 | Monthly Close Reconciliation Gate | `MonthlyClose` submit validator | Planned (Milestone 7) |
 | BR-22 | Post-Close Adjustment Only on Locked Months | `PostCloseAdjustment` command handler | Planned (Milestone 7) |
 | BR-23 | Excel Import Append vs Replace | Shared `IngestionPipeline` (`APPEND` / `REPLACE`) | Planned (Milestone 4) |
-| BR-24 | Immutable Audit Trail | `AuditEvent` entity (SHA-256 hash chain) | Schema & seeder audit (M1); Service (M2) |
+| BR-24 | Immutable Audit Trail | `AuditEvent`, `AuditService` (SHA-256 hash chain), `AdminAuditController`, `least-privilege-audit.sql` | Unit-tested (`AuditAndCountryFilterTests`) + Integration-tested (`AuthAndSecurityIntegrationTests`) |
