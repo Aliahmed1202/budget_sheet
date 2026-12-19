@@ -1,0 +1,68 @@
+using HammerBudget.Application.Common.Interfaces;
+using HammerBudget.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace HammerBudget.Infrastructure.Persistence;
+
+public class AppDbContext : DbContext, IAppDbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<Country> Countries => Set<Country>();
+    public DbSet<CountryTaxFxRate> CountryTaxFxRates => Set<CountryTaxFxRate>();
+    public DbSet<QbAccount> QbAccounts => Set<QbAccount>();
+    public DbSet<OthersRateCardItem> OthersRateCardItems => Set<OthersRateCardItem>();
+    public DbSet<QbAccountMapping> QbAccountMappings => Set<QbAccountMapping>();
+
+    public DbSet<User> Users => Set<User>();
+    public DbSet<UserPasswordHistory> UserPasswordHistories => Set<UserPasswordHistory>();
+    public DbSet<UserRecoveryCode> UserRecoveryCodes => Set<UserRecoveryCode>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<UserActionToken> UserActionTokens => Set<UserActionToken>();
+
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<AnnualForecast> AnnualForecasts => Set<AnnualForecast>();
+    public DbSet<ForecastVersionSnapshot> ForecastVersionSnapshots => Set<ForecastVersionSnapshot>();
+    public DbSet<ForecastProjectLine> ForecastProjectLines => Set<ForecastProjectLine>();
+    public DbSet<ForecastSiteType> ForecastSiteTypes => Set<ForecastSiteType>();
+    public DbSet<ForecastResourceLine> ForecastResourceLines => Set<ForecastResourceLine>();
+    public DbSet<ForecastSubcoLine> ForecastSubcoLines => Set<ForecastSubcoLine>();
+    public DbSet<ForecastMaterialLine> ForecastMaterialLines => Set<ForecastMaterialLine>();
+    public DbSet<ForecastCogsOtherDetail> ForecastCogsOtherDetails => Set<ForecastCogsOtherDetail>();
+    public DbSet<ForecastMiscLine> ForecastMiscLines => Set<ForecastMiscLine>();
+    public DbSet<ForecastMilestone> ForecastMilestones => Set<ForecastMilestone>();
+    public DbSet<ForecastGaLine> ForecastGaLines => Set<ForecastGaLine>();
+    public DbSet<ForecastCashFlowInput> ForecastCashFlowInputs => Set<ForecastCashFlowInput>();
+
+    public DbSet<ForecastChangeRequest> ForecastChangeRequests => Set<ForecastChangeRequest>();
+    public DbSet<ProposedLineChange> ProposedLineChanges => Set<ProposedLineChange>();
+
+    public DbSet<MonthlyClose> MonthlyCloses => Set<MonthlyClose>();
+    public DbSet<ActualsRecord> ActualsRecords => Set<ActualsRecord>();
+    public DbSet<ReconciliationException> ReconciliationExceptions => Set<ReconciliationException>();
+    public DbSet<PostCloseAdjustment> PostCloseAdjustments => Set<PostCloseAdjustment>();
+
+    public DbSet<IngestionBatch> IngestionBatches => Set<IngestionBatch>();
+    public DbSet<IntegrationConnector> IntegrationConnectors => Set<IntegrationConnector>();
+    public DbSet<IntegrationSyncRun> IntegrationSyncRuns => Set<IntegrationSyncRun>();
+    public DbSet<ApiClient> ApiClients => Set<ApiClient>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+        configurationBuilder.Properties<decimal>().HavePrecision(18, 2);
+        configurationBuilder.Properties<Enum>().HaveConversion<string>().HaveMaxLength(64);
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+    }
+}

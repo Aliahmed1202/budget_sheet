@@ -1,0 +1,76 @@
+name: Release & Deploy to IIS
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target IIS environment"
+        required: true
+        default: "staging"
+        type: choice
+        options:
+          - staging
+          - production
+
+permissions:
+  contents: read
+
+jobs:
+  build-artifacts:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Publish ASP.NET Core API
+        working-directory: backend
+        run: dotnet publish src/HammerBudget.Api/HammerBudget.Api.csproj -c Release -o ../artifacts/api
+
+      - name: Build EF Core Migration Bundle
+        working-directory: backend
+        run: |
+          dotnet tool restore
+          dotnet tool run dotnet-ef migrations bundle --project src/HammerBudget.Infrastructure --startup-project src/HammerBudget.Api --self-contained -r win-x64 -o ../artifacts/efbundle.exe
+
+      - name: Build React SPA
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          Copy-Item -Recurse dist ../artifacts/spa
+
+      - name: Upload Release Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: hammer-budget-release
+          path: |
+            artifacts/
+            deploy/iis/
+
+  deploy-iis:
+    needs: build-artifacts
+    runs-on: [self-hosted, windows, iis]
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Download Release Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: hammer-budget-release
+          path: release-pkg
+
+      - name: Run Migrations & Deploy to IIS
+        shell: pwsh
+        run: |
+          ./release-pkg/deploy/iis/scripts/deploy.ps1 `
+            -ApiPublishDir "./release-pkg/artifacts/api" `
+            -SpaDistDir "./release-pkg/artifacts/spa" `
+            -MigrationBundlePath "./release-pkg/artifacts/efbundle.exe" `
+            -MigrationConnectionString "${{ secrets.DB_MIGRATION_CONNECTION_STRING }}" `
+            -HealthBaseUrl "${{ vars.API_HEALTH_BASE_URL }}"
