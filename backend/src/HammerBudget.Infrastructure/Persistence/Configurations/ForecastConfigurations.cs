@@ -46,6 +46,84 @@ public class AnnualForecastConfiguration : IEntityTypeConfiguration<AnnualForeca
         builder.Property(x => x.ApprovedBy).HasMaxLength(200);
         builder.Property(x => x.RowVersion).IsRowVersion();
 
+        builder.Property(x => x.OtherRevenueSalesM01).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueSalesM02).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueSalesM03).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueSalesM04).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueSalesM05).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueSalesM06).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueSalesM07).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueSalesM08).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueSalesM09).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueSalesM10).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueSalesM11).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueSalesM12).HasPrecision(18, 6);
+
+        builder.Property(x => x.OtherRevenueCogsM01).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueCogsM02).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueCogsM03).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueCogsM04).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueCogsM05).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueCogsM06).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueCogsM07).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueCogsM08).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueCogsM09).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueCogsM10).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueCogsM11).HasPrecision(18, 6);
+        builder.Property(x => x.OtherRevenueCogsM12).HasPrecision(18, 6);
+
+        builder.Property(x => x.OtherExpensesM01).HasPrecision(18, 6);
+        builder.Property(x => x.OtherExpensesM02).HasPrecision(18, 6);
+        builder.Property(x => x.OtherExpensesM03).HasPrecision(18, 6);
+        builder.Property(x => x.OtherExpensesM04).HasPrecision(18, 6);
+        builder.Property(x => x.OtherExpensesM05).HasPrecision(18, 6);
+        builder.Property(x => x.OtherExpensesM06).HasPrecision(18, 6);
+        builder.Property(x => x.OtherExpensesM07).HasPrecision(18, 6);
+        builder.Property(x => x.OtherExpensesM08).HasPrecision(18, 6);
+        builder.Property(x => x.OtherExpensesM09).HasPrecision(18, 6);
+        builder.Property(x => x.OtherExpensesM10).HasPrecision(18, 6);
+        builder.Property(x => x.OtherExpensesM11).HasPrecision(18, 6);
+        builder.Property(x => x.OtherExpensesM12).HasPrecision(18, 6);
+
+        builder.Property(x => x.DepreciationExpensesM01).HasPrecision(18, 6);
+        builder.Property(x => x.DepreciationExpensesM02).HasPrecision(18, 6);
+        builder.Property(x => x.DepreciationExpensesM03).HasPrecision(18, 6);
+        builder.Property(x => x.DepreciationExpensesM04).HasPrecision(18, 6);
+        builder.Property(x => x.DepreciationExpensesM05).HasPrecision(18, 6);
+        builder.Property(x => x.DepreciationExpensesM06).HasPrecision(18, 6);
+        builder.Property(x => x.DepreciationExpensesM07).HasPrecision(18, 6);
+        builder.Property(x => x.DepreciationExpensesM08).HasPrecision(18, 6);
+        builder.Property(x => x.DepreciationExpensesM09).HasPrecision(18, 6);
+        builder.Property(x => x.DepreciationExpensesM10).HasPrecision(18, 6);
+        builder.Property(x => x.DepreciationExpensesM11).HasPrecision(18, 6);
+        builder.Property(x => x.DepreciationExpensesM12).HasPrecision(18, 6);
+
+        builder.Property(x => x.ExchangeGainLossM01).HasPrecision(18, 6);
+        builder.Property(x => x.ExchangeGainLossM02).HasPrecision(18, 6);
+        builder.Property(x => x.ExchangeGainLossM03).HasPrecision(18, 6);
+        builder.Property(x => x.ExchangeGainLossM04).HasPrecision(18, 6);
+        builder.Property(x => x.ExchangeGainLossM05).HasPrecision(18, 6);
+        builder.Property(x => x.ExchangeGainLossM06).HasPrecision(18, 6);
+        builder.Property(x => x.ExchangeGainLossM07).HasPrecision(18, 6);
+        builder.Property(x => x.ExchangeGainLossM08).HasPrecision(18, 6);
+        builder.Property(x => x.ExchangeGainLossM09).HasPrecision(18, 6);
+        builder.Property(x => x.ExchangeGainLossM10).HasPrecision(18, 6);
+        builder.Property(x => x.ExchangeGainLossM11).HasPrecision(18, 6);
+        builder.Property(x => x.ExchangeGainLossM12).HasPrecision(18, 6);
+
+        builder.Property(x => x.InterestExpenseM01).HasPrecision(18, 6);
+        builder.Property(x => x.InterestExpenseM02).HasPrecision(18, 6);
+        builder.Property(x => x.InterestExpenseM03).HasPrecision(18, 6);
+        builder.Property(x => x.InterestExpenseM04).HasPrecision(18, 6);
+        builder.Property(x => x.InterestExpenseM05).HasPrecision(18, 6);
+        builder.Property(x => x.InterestExpenseM06).HasPrecision(18, 6);
+        builder.Property(x => x.InterestExpenseM07).HasPrecision(18, 6);
+        builder.Property(x => x.InterestExpenseM08).HasPrecision(18, 6);
+        builder.Property(x => x.InterestExpenseM09).HasPrecision(18, 6);
+        builder.Property(x => x.InterestExpenseM10).HasPrecision(18, 6);
+        builder.Property(x => x.InterestExpenseM11).HasPrecision(18, 6);
+        builder.Property(x => x.InterestExpenseM12).HasPrecision(18, 6);
+
         builder.HasIndex(x => new { x.CountryCode, x.FiscalYear }).IsUnique();
         builder.HasIndex(x => x.Status);
 
@@ -309,6 +387,37 @@ public class ForecastCashFlowInputConfiguration : IEntityTypeConfiguration<Forec
         builder.HasOne(x => x.Forecast)
             .WithOne(f => f.CashFlowInput)
             .HasForeignKey<ForecastCashFlowInput>(x => x.ForecastId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class ForecastOpeningLiabilityLineConfiguration : IEntityTypeConfiguration<ForecastOpeningLiabilityLine>
+{
+    public void Configure(EntityTypeBuilder<ForecastOpeningLiabilityLine> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.LiabilityType).HasMaxLength(16).IsRequired();
+        builder.Property(x => x.Description).HasMaxLength(160).IsRequired();
+        builder.Property(x => x.CounterpartyOrAccount).HasMaxLength(160).IsRequired();
+        builder.Property(x => x.QbAccountCode).HasMaxLength(32).IsRequired();
+        builder.Property(x => x.OpeningBalanceLocal).HasPrecision(18, 2);
+        builder.Property(x => x.M01).HasPrecision(18, 2);
+        builder.Property(x => x.M02).HasPrecision(18, 2);
+        builder.Property(x => x.M03).HasPrecision(18, 2);
+        builder.Property(x => x.M04).HasPrecision(18, 2);
+        builder.Property(x => x.M05).HasPrecision(18, 2);
+        builder.Property(x => x.M06).HasPrecision(18, 2);
+        builder.Property(x => x.M07).HasPrecision(18, 2);
+        builder.Property(x => x.M08).HasPrecision(18, 2);
+        builder.Property(x => x.M09).HasPrecision(18, 2);
+        builder.Property(x => x.M10).HasPrecision(18, 2);
+        builder.Property(x => x.M11).HasPrecision(18, 2);
+        builder.Property(x => x.M12).HasPrecision(18, 2);
+
+        builder.HasIndex(x => x.ForecastId);
+        builder.HasOne(x => x.Forecast)
+            .WithMany(f => f.OpeningLiabilityLines)
+            .HasForeignKey(x => x.ForecastId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

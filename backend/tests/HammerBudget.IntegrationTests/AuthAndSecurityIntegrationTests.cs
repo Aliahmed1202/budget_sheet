@@ -14,7 +14,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace HammerBudget.IntegrationTests;
 
-public class AuthAndSecurityIntegrationTests : IClassFixture<SqlServerWebApplicationFactory>
+[Collection("SqlServerIntegration")]
+public class AuthAndSecurityIntegrationTests
 {
     private readonly SqlServerWebApplicationFactory _factory;
 

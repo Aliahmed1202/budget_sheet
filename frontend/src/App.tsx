@@ -1,78 +1,157 @@
-import { useQuery } from '@tanstack/react-query';
-import { ShieldCheck, Building2, Database } from 'lucide-react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
+import { AppShell } from './components/layout/AppShell';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { SystemAdminPage } from './pages/admin/SystemAdminPage';
+import { FinancialAnalysisPage } from './pages/analysis/FinancialAnalysisPage';
+import { LoginPage } from './pages/auth/LoginPage';
+import { ProfilePage } from './pages/auth/ProfilePage';
+import { ForgotPasswordPage, ResetPasswordPage } from './pages/auth/ResetPasswordPage';
+import { BoardApprovalsPage } from './pages/board/BoardApprovalsPage';
+import { HighBoardDashboardPage } from './pages/board/HighBoardDashboardPage';
+import { MonthlyCloseWorkbenchPage } from './pages/finance/MonthlyCloseWorkbenchPage';
+import { HrStaffPage } from './pages/hr/HrStaffPage';
+import { ChangeRequestsPage } from './pages/manager/ChangeRequestsPage';
+import { CountryManagerDashboardPage } from './pages/manager/CountryManagerDashboardPage';
+import { ForecastBuilderPage } from './pages/manager/ForecastBuilderPage';
+import { UsersPage } from './pages/users/UsersPage';
+import { getDefaultRouteForRole } from './types/auth';
 
-interface HealthResponse {
-  status: string;
-  timestampUtc?: string;
-}
-
-async function fetchLiveHealth(): Promise<HealthResponse> {
-  const response = await fetch('/health/live');
-  if (!response.ok) {
-    throw new Error('API health check unavailable');
-  }
-  return (await response.json()) as HealthResponse;
-}
-
-function PlatformStatusPage() {
-  const healthQuery = useQuery({
-    queryKey: ['health', 'live'],
-    queryFn: fetchLiveHealth,
-  });
-
-  return (
-    <main className="min-h-screen bg-slate-50 px-6 py-12">
-      <div className="mx-auto max-w-4xl space-y-6">
-        <header className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-3">
-            <Building2 className="h-8 w-8 text-indigo-600" aria-hidden="true" />
-            <div>
-              <h1 className="text-2xl font-semibold text-slate-900">
-                Hammer Group Enterprise Budgeting &amp; Financial Performance
-              </h1>
-              <p className="text-sm text-slate-600">
-                Production v1 Platform — Multi-Country Forecasting, Monthly Close &amp; Governance
-              </p>
-            </div>
-          </div>
-        </header>
-
-        <section
-          aria-label="System Status"
-          className="grid gap-4 sm:grid-cols-2"
-        >
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
-              <ShieldCheck className="h-5 w-5 text-emerald-600" aria-hidden="true" />
-              <span>API Connectivity</span>
-            </div>
-            <p className="mt-2 text-lg font-semibold text-slate-900">
-              {healthQuery.isLoading && 'Checking API status...'}
-              {healthQuery.isError && 'API Offline (start backend to connect)'}
-              {healthQuery.isSuccess && `Status: ${healthQuery.data.status}`}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
-              <Database className="h-5 w-5 text-indigo-600" aria-hidden="true" />
-              <span>Scope &amp; Precision</span>
-            </div>
-            <p className="mt-2 text-sm text-slate-600">
-              11 Operating Countries &bull; 51 QB Accounts &bull; 29-Item Rate Card &bull; SQL Server 2019
-            </p>
-          </div>
-        </section>
+function RootRedirect() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-slate-600">
+        Loading...
       </div>
-    </main>
-  );
+    );
+  }
+  return <Navigate to={user ? getDefaultRouteForRole(user.role) : '/login'} replace />;
 }
 
 export function App() {
   return (
-    <Routes>
-      <Route path="*" element={<PlatformStatusPage />} />
-    </Routes>
+    <AuthProvider>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <AppShell>
+                <ProfilePage />
+              </AppShell>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/users"
+          element={
+            <ProtectedRoute allowedRoles={['SYSTEM_ADMIN', 'COUNTRY_MANAGER']}>
+              <AppShell>
+                <UsersPage />
+              </AppShell>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/board"
+          element={
+            <ProtectedRoute allowedRoles={['HIGH_BOARD']}>
+              <AppShell>
+                <HighBoardDashboardPage />
+              </AppShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/board/approvals"
+          element={
+            <ProtectedRoute allowedRoles={['HIGH_BOARD']}>
+              <AppShell>
+                <BoardApprovalsPage />
+              </AppShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/manager"
+          element={
+            <ProtectedRoute allowedRoles={['COUNTRY_MANAGER']}>
+              <AppShell>
+                <CountryManagerDashboardPage />
+              </AppShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/manager/forecast"
+          element={
+            <ProtectedRoute allowedRoles={['COUNTRY_MANAGER', 'COUNTRY_FINANCE', 'HIGH_BOARD']}>
+              <AppShell>
+                <ForecastBuilderPage />
+              </AppShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/manager/changes"
+          element={
+            <ProtectedRoute allowedRoles={['COUNTRY_MANAGER']}>
+              <AppShell>
+                <ChangeRequestsPage />
+              </AppShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/finance"
+          element={
+            <ProtectedRoute allowedRoles={['COUNTRY_FINANCE']}>
+              <AppShell>
+                <MonthlyCloseWorkbenchPage />
+              </AppShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/hr/staff"
+          element={
+            <ProtectedRoute allowedRoles={['COUNTRY_HR']}>
+              <AppShell>
+                <HrStaffPage />
+              </AppShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/analysis"
+          element={
+            <ProtectedRoute allowedRoles={['HIGH_BOARD', 'COUNTRY_MANAGER', 'COUNTRY_FINANCE']}>
+              <AppShell>
+                <FinancialAnalysisPage />
+              </AppShell>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute allowedRoles={['SYSTEM_ADMIN']}>
+              <AppShell>
+                <SystemAdminPage />
+              </AppShell>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route path="*" element={<RootRedirect />} />
+      </Routes>
+    </AuthProvider>
   );
 }

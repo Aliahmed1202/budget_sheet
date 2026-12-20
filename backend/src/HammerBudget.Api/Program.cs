@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using HammerBudget.Api.Middleware;
 using HammerBudget.Api.Security;
@@ -96,7 +97,11 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
 builder.Services.AddProblemDetails();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -119,6 +124,20 @@ if (args.Contains("--seed-reference", StringComparer.OrdinalIgnoreCase))
     var seeder = scope.ServiceProvider.GetRequiredService<ReferenceDataSeeder>();
     int count = await seeder.SeedAsync();
     Log.Information("Reference seed completed. Inserted {Count} records.", count);
+    return;
+}
+
+// Support one-shot CLI Benin 2026 seed: dotnet run -- --seed-benin
+if (args.Contains("--seed-benin", StringComparer.OrdinalIgnoreCase))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+    var refSeeder = scope.ServiceProvider.GetRequiredService<ReferenceDataSeeder>();
+    await refSeeder.SeedAsync();
+    var beninSeeder = scope.ServiceProvider.GetRequiredService<Benin2026DataSeeder>();
+    bool seeded = await beninSeeder.SeedAsync();
+    Log.Information("Benin 2026 seed completed. NewlySeeded={Seeded}", seeded);
     return;
 }
 

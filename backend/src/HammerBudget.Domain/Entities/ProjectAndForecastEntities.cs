@@ -16,6 +16,8 @@ public class Project : IngestionTrackedEntity, ISoftDeletable
     public DurationUnit PaymentTermsUnit { get; set; } = DurationUnit.DAYS;
     public decimal OpeningAccruedRevenueLocal { get; set; }
     public decimal OpeningAccountsReceivableLocal { get; set; }
+    public decimal? VatRateOverride { get; set; }
+    public decimal? WhtRateOverride { get; set; }
     public ProjectStatus Status { get; set; } = ProjectStatus.ACTIVE;
     public bool IsDeleted { get; set; }
     public DateTimeOffset? DeletedAtUtc { get; set; }
@@ -44,10 +46,89 @@ public class AnnualForecast
     public DateTimeOffset UpdatedAtUtc { get; set; }
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
+    public decimal OtherRevenueSalesM01 { get; set; }
+    public decimal OtherRevenueSalesM02 { get; set; }
+    public decimal OtherRevenueSalesM03 { get; set; }
+    public decimal OtherRevenueSalesM04 { get; set; }
+    public decimal OtherRevenueSalesM05 { get; set; }
+    public decimal OtherRevenueSalesM06 { get; set; }
+    public decimal OtherRevenueSalesM07 { get; set; }
+    public decimal OtherRevenueSalesM08 { get; set; }
+    public decimal OtherRevenueSalesM09 { get; set; }
+    public decimal OtherRevenueSalesM10 { get; set; }
+    public decimal OtherRevenueSalesM11 { get; set; }
+    public decimal OtherRevenueSalesM12 { get; set; }
+
+    public decimal OtherRevenueCogsM01 { get; set; }
+    public decimal OtherRevenueCogsM02 { get; set; }
+    public decimal OtherRevenueCogsM03 { get; set; }
+    public decimal OtherRevenueCogsM04 { get; set; }
+    public decimal OtherRevenueCogsM05 { get; set; }
+    public decimal OtherRevenueCogsM06 { get; set; }
+    public decimal OtherRevenueCogsM07 { get; set; }
+    public decimal OtherRevenueCogsM08 { get; set; }
+    public decimal OtherRevenueCogsM09 { get; set; }
+    public decimal OtherRevenueCogsM10 { get; set; }
+    public decimal OtherRevenueCogsM11 { get; set; }
+    public decimal OtherRevenueCogsM12 { get; set; }
+
+    public decimal OtherExpensesM01 { get; set; }
+    public decimal OtherExpensesM02 { get; set; }
+    public decimal OtherExpensesM03 { get; set; }
+    public decimal OtherExpensesM04 { get; set; }
+    public decimal OtherExpensesM05 { get; set; }
+    public decimal OtherExpensesM06 { get; set; }
+    public decimal OtherExpensesM07 { get; set; }
+    public decimal OtherExpensesM08 { get; set; }
+    public decimal OtherExpensesM09 { get; set; }
+    public decimal OtherExpensesM10 { get; set; }
+    public decimal OtherExpensesM11 { get; set; }
+    public decimal OtherExpensesM12 { get; set; }
+
+    public decimal DepreciationExpensesM01 { get; set; }
+    public decimal DepreciationExpensesM02 { get; set; }
+    public decimal DepreciationExpensesM03 { get; set; }
+    public decimal DepreciationExpensesM04 { get; set; }
+    public decimal DepreciationExpensesM05 { get; set; }
+    public decimal DepreciationExpensesM06 { get; set; }
+    public decimal DepreciationExpensesM07 { get; set; }
+    public decimal DepreciationExpensesM08 { get; set; }
+    public decimal DepreciationExpensesM09 { get; set; }
+    public decimal DepreciationExpensesM10 { get; set; }
+    public decimal DepreciationExpensesM11 { get; set; }
+    public decimal DepreciationExpensesM12 { get; set; }
+
+    public decimal ExchangeGainLossM01 { get; set; }
+    public decimal ExchangeGainLossM02 { get; set; }
+    public decimal ExchangeGainLossM03 { get; set; }
+    public decimal ExchangeGainLossM04 { get; set; }
+    public decimal ExchangeGainLossM05 { get; set; }
+    public decimal ExchangeGainLossM06 { get; set; }
+    public decimal ExchangeGainLossM07 { get; set; }
+    public decimal ExchangeGainLossM08 { get; set; }
+    public decimal ExchangeGainLossM09 { get; set; }
+    public decimal ExchangeGainLossM10 { get; set; }
+    public decimal ExchangeGainLossM11 { get; set; }
+    public decimal ExchangeGainLossM12 { get; set; }
+
+    public decimal InterestExpenseM01 { get; set; }
+    public decimal InterestExpenseM02 { get; set; }
+    public decimal InterestExpenseM03 { get; set; }
+    public decimal InterestExpenseM04 { get; set; }
+    public decimal InterestExpenseM05 { get; set; }
+    public decimal InterestExpenseM06 { get; set; }
+    public decimal InterestExpenseM07 { get; set; }
+    public decimal InterestExpenseM08 { get; set; }
+    public decimal InterestExpenseM09 { get; set; }
+    public decimal InterestExpenseM10 { get; set; }
+    public decimal InterestExpenseM11 { get; set; }
+    public decimal InterestExpenseM12 { get; set; }
+
     public Country? Country { get; set; }
     public ICollection<ForecastProjectLine> ProjectLines { get; set; } = new List<ForecastProjectLine>();
     public ICollection<ForecastResourceLine> ResourceLines { get; set; } = new List<ForecastResourceLine>();
     public ICollection<ForecastGaLine> GaLines { get; set; } = new List<ForecastGaLine>();
+    public ICollection<ForecastOpeningLiabilityLine> OpeningLiabilityLines { get; set; } = new List<ForecastOpeningLiabilityLine>();
     public ForecastCashFlowInput? CashFlowInput { get; set; }
     public ICollection<ForecastVersionSnapshot> VersionSnapshots { get; set; } = new List<ForecastVersionSnapshot>();
     public ICollection<ForecastChangeRequest> ChangeRequests { get; set; } = new List<ForecastChangeRequest>();
@@ -313,6 +394,32 @@ public class ForecastCashFlowInput : IngestionTrackedEntity
     public decimal FinanceOutflowM10 { get; set; }
     public decimal FinanceOutflowM11 { get; set; }
     public decimal FinanceOutflowM12 { get; set; }
+
+    public AnnualForecast? Forecast { get; set; }
+}
+
+public class ForecastOpeningLiabilityLine
+{
+    public Guid Id { get; set; }
+    public Guid ForecastId { get; set; }
+    public string LiabilityType { get; set; } = "AP";
+    public string Description { get; set; } = string.Empty;
+    public string CounterpartyOrAccount { get; set; } = string.Empty;
+    public string QbAccountCode { get; set; } = string.Empty;
+    public decimal OpeningBalanceLocal { get; set; }
+    public decimal M01 { get; set; }
+    public decimal M02 { get; set; }
+    public decimal M03 { get; set; }
+    public decimal M04 { get; set; }
+    public decimal M05 { get; set; }
+    public decimal M06 { get; set; }
+    public decimal M07 { get; set; }
+    public decimal M08 { get; set; }
+    public decimal M09 { get; set; }
+    public decimal M10 { get; set; }
+    public decimal M11 { get; set; }
+    public decimal M12 { get; set; }
+    public int SortOrder { get; set; }
 
     public AnnualForecast? Forecast { get; set; }
 }

@@ -1,8 +1,17 @@
 using HammerBudget.Application.Common.Interfaces;
 using HammerBudget.Application.Common.Options;
+using HammerBudget.Application.Ingestion;
+using HammerBudget.Infrastructure.Analytics;
+using HammerBudget.Infrastructure.ChangeRequests;
+using HammerBudget.Infrastructure.Forecasts;
+using HammerBudget.Infrastructure.Hr;
+using HammerBudget.Infrastructure.MonthlyClose;
+using HammerBudget.Infrastructure.ProjectTax;
+using HammerBudget.Infrastructure.Ingestion;
 using HammerBudget.Infrastructure.Persistence;
 using HammerBudget.Infrastructure.Persistence.Seeding;
 using HammerBudget.Infrastructure.Security;
+using HammerBudget.Infrastructure.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,6 +47,7 @@ public static class DependencyInjection
 
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<ReferenceDataSeeder>();
+        services.AddScoped<Benin2026DataSeeder>();
 
         // Security & Auth services
         services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
@@ -50,7 +60,22 @@ public static class DependencyInjection
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<IEntraOidcClient, EntraOidcClient>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserManagementService, UserManagementService>();
         services.AddScoped<AdminBootstrapService>();
+
+        // Triple-Channel Ingestion & Connector Framework
+        services.AddSingleton<IExcelTemplateService, ExcelTemplateService>();
+        services.AddSingleton<IQuickBooksClient, SimulatedQuickBooksClient>();
+        services.AddSingleton<IErpClient, SimulatedErpClient>();
+        services.AddSingleton<IDataConnector, GenericRestCsvConnector>();
+        services.AddScoped<IIngestionPipeline, IngestionPipeline>();
+        services.AddScoped<IConnectorService, ConnectorService>();
+        services.AddScoped<IForecastService, ForecastService>();
+        services.AddScoped<IHrStaffService, HrStaffService>();
+        services.AddScoped<IChangeRequestService, ChangeRequestService>();
+        services.AddScoped<IMonthlyCloseService, MonthlyCloseService>();
+        services.AddScoped<IAnalyticsService, AnalyticsService>();
+        services.AddScoped<IProjectTaxOverrideService, ProjectTaxOverrideService>();
 
         return services;
     }

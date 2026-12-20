@@ -113,3 +113,21 @@ public class PostCloseAdjustment : IngestionTrackedEntity
 
     public MonthlyClose? MonthlyClose { get; set; }
 }
+
+public class ProjectTaxOverrideRequest
+{
+    public Guid Id { get; set; }
+    public Guid ProjectId { get; set; }
+    public string CountryCode { get; set; } = string.Empty;
+    public decimal? RequestedVatRate { get; set; }
+    public decimal? RequestedWhtRate { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public ChangeRequestStatus Status { get; set; } = ChangeRequestStatus.PENDING;
+    public string SubmittedBy { get; set; } = string.Empty;
+    public DateTimeOffset SubmittedAtUtc { get; set; }
+    public string? ReviewedBy { get; set; }
+    public DateTimeOffset? ReviewedAtUtc { get; set; }
+    public string? ReviewComments { get; set; }
+
+    public Project? Project { get; set; }
+}

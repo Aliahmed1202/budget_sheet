@@ -45,12 +45,14 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<ForecastMiscLine> ForecastMiscLines => Set<ForecastMiscLine>();
     public DbSet<ForecastMilestone> ForecastMilestones => Set<ForecastMilestone>();
     public DbSet<ForecastGaLine> ForecastGaLines => Set<ForecastGaLine>();
+    public DbSet<ForecastOpeningLiabilityLine> ForecastOpeningLiabilityLines => Set<ForecastOpeningLiabilityLine>();
     public DbSet<ForecastCashFlowInput> ForecastCashFlowInputs => Set<ForecastCashFlowInput>();
 
     public DbSet<ForecastChangeRequest> ForecastChangeRequests => Set<ForecastChangeRequest>();
     public DbSet<ProposedLineChange> ProposedLineChanges => Set<ProposedLineChange>();
+    public DbSet<ProjectTaxOverrideRequest> ProjectTaxOverrideRequests => Set<ProjectTaxOverrideRequest>();
 
-    public DbSet<MonthlyClose> MonthlyCloses => Set<MonthlyClose>();
+    public DbSet<Domain.Entities.MonthlyClose> MonthlyCloses => Set<Domain.Entities.MonthlyClose>();
     public DbSet<ActualsRecord> ActualsRecords => Set<ActualsRecord>();
     public DbSet<ReconciliationException> ReconciliationExceptions => Set<ReconciliationException>();
     public DbSet<PostCloseAdjustment> PostCloseAdjustments => Set<PostCloseAdjustment>();
@@ -82,7 +84,7 @@ public class AppDbContext : DbContext, IAppDbContext
         modelBuilder.Entity<AnnualForecast>()
             .HasQueryFilter(f => HasGlobalScope || f.CountryCode == CurrentCountryCode);
 
-        modelBuilder.Entity<MonthlyClose>()
+        modelBuilder.Entity<Domain.Entities.MonthlyClose>()
             .HasQueryFilter(m => HasGlobalScope || m.CountryCode == CurrentCountryCode);
 
         modelBuilder.Entity<ReconciliationException>()
@@ -90,6 +92,15 @@ public class AppDbContext : DbContext, IAppDbContext
 
         modelBuilder.Entity<IntegrationConnector>()
             .HasQueryFilter(c => HasGlobalScope || c.CountryCode == CurrentCountryCode);
+
+        modelBuilder.Entity<ProjectTaxOverrideRequest>()
+            .HasQueryFilter(x => HasGlobalScope || x.CountryCode == CurrentCountryCode);
+
+        modelBuilder.Entity<Project>(b =>
+        {
+            b.Property(p => p.VatRateOverride).HasPrecision(18, 6);
+            b.Property(p => p.WhtRateOverride).HasPrecision(18, 6);
+        });
 
         modelBuilder.Entity<IngestionBatch>()
             .HasQueryFilter(b => HasGlobalScope || b.CountryCode == CurrentCountryCode);

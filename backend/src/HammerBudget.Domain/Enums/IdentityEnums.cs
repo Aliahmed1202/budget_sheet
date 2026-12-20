@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace HammerBudget.Domain.Enums;
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum UserRole
 {
     HIGH_BOARD = 1,
@@ -9,6 +12,7 @@ public enum UserRole
     SYSTEM_ADMIN = 5
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum UserStatus
 {
     INVITED = 1,
@@ -17,12 +21,14 @@ public enum UserStatus
     DEACTIVATED = 4
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum AuthProvider
 {
     LOCAL = 1,
     ENTRA = 2
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ActionTokenPurpose
 {
     INVITE = 1,

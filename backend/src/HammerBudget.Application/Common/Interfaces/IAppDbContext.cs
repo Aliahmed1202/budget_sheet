@@ -29,12 +29,14 @@ public interface IAppDbContext
     DbSet<ForecastMiscLine> ForecastMiscLines { get; }
     DbSet<ForecastMilestone> ForecastMilestones { get; }
     DbSet<ForecastGaLine> ForecastGaLines { get; }
+    DbSet<ForecastOpeningLiabilityLine> ForecastOpeningLiabilityLines { get; }
     DbSet<ForecastCashFlowInput> ForecastCashFlowInputs { get; }
 
     DbSet<ForecastChangeRequest> ForecastChangeRequests { get; }
     DbSet<ProposedLineChange> ProposedLineChanges { get; }
+    DbSet<ProjectTaxOverrideRequest> ProjectTaxOverrideRequests { get; }
 
-    DbSet<MonthlyClose> MonthlyCloses { get; }
+    DbSet<Domain.Entities.MonthlyClose> MonthlyCloses { get; }
     DbSet<ActualsRecord> ActualsRecords { get; }
     DbSet<ReconciliationException> ReconciliationExceptions { get; }
     DbSet<PostCloseAdjustment> PostCloseAdjustments { get; }

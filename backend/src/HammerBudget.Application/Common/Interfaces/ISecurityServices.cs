@@ -106,4 +106,5 @@ public interface IAuthService
     Task ForgotPasswordAsync(ForgotPasswordRequest request, CancellationToken cancellationToken = default);
     Task<AuthResult<bool>> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken = default);
     Task<AuthResult<LoginResponse>> EntraCallbackAsync(EntraCallbackRequest request, CancellationToken cancellationToken = default);
+    Task<AuthResult<LoginResponse>> DevQuickLoginAsync(DevQuickLoginRequest request, CancellationToken cancellationToken = default);
 }

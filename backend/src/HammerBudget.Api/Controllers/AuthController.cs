@@ -21,17 +21,20 @@ public class AuthController : ControllerBase
     private readonly IEntraOidcClient _entraClient;
     private readonly AuthSecurityOptions _securityOptions;
     private readonly JwtOptions _jwtOptions;
+    private readonly IHostEnvironment _env;
 
     public AuthController(
         IAuthService authService,
         IEntraOidcClient entraClient,
         IOptions<AuthSecurityOptions> securityOptions,
-        IOptions<JwtOptions> jwtOptions)
+        IOptions<JwtOptions> jwtOptions,
+        IHostEnvironment env)
     {
         _authService = authService;
         _entraClient = entraClient;
         _securityOptions = securityOptions.Value;
         _jwtOptions = jwtOptions.Value;
+        _env = env;
     }
 
     [HttpPost("login")]
@@ -273,6 +276,21 @@ public class AuthController : ControllerBase
         }
 
         AuthResult<LoginResponse> result = await _authService.EntraCallbackAsync(request, cancellationToken);
+        return ToAuthActionResult(result);
+    }
+
+    [HttpPost("dev-quick-login")]
+    [AllowAnonymous]
+    public async Task<IActionResult> DevQuickLogin(
+        [FromBody] DevQuickLoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!_env.IsDevelopment() || !_securityOptions.EnableDevQuickLogin)
+        {
+            return NotFound();
+        }
+
+        AuthResult<LoginResponse> result = await _authService.DevQuickLoginAsync(request, cancellationToken);
         return ToAuthActionResult(result);
     }
 

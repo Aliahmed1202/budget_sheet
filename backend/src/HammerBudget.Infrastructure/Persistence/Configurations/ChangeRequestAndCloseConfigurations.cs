@@ -44,9 +44,31 @@ public class ProposedLineChangeConfiguration : IEntityTypeConfiguration<Proposed
     }
 }
 
-public class MonthlyCloseConfiguration : IEntityTypeConfiguration<MonthlyClose>
+public class ProjectTaxOverrideRequestConfiguration : IEntityTypeConfiguration<ProjectTaxOverrideRequest>
 {
-    public void Configure(EntityTypeBuilder<MonthlyClose> builder)
+    public void Configure(EntityTypeBuilder<ProjectTaxOverrideRequest> builder)
+    {
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.CountryCode).HasMaxLength(8).IsRequired();
+        builder.Property(x => x.RequestedVatRate).HasPrecision(18, 6);
+        builder.Property(x => x.RequestedWhtRate).HasPrecision(18, 6);
+        builder.Property(x => x.Reason).HasMaxLength(2000).IsRequired();
+        builder.Property(x => x.SubmittedBy).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.ReviewedBy).HasMaxLength(200);
+        builder.Property(x => x.ReviewComments).HasMaxLength(2000);
+
+        builder.HasIndex(x => new { x.CountryCode, x.Status });
+        builder.HasIndex(x => x.ProjectId);
+        builder.HasOne(x => x.Project)
+            .WithMany()
+            .HasForeignKey(x => x.ProjectId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public class MonthlyCloseConfiguration : IEntityTypeConfiguration<Domain.Entities.MonthlyClose>
+{
+    public void Configure(EntityTypeBuilder<Domain.Entities.MonthlyClose> builder)
     {
         builder.HasKey(x => x.Id);
         builder.Property(x => x.CountryCode).HasMaxLength(8).IsRequired();

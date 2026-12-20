@@ -700,6 +700,73 @@ public sealed class AuthService : IAuthService
         return await IssueSessionTokensAsync(user, requiresMfaSetup: false, cancellationToken);
     }
 
+    public async Task<AuthResult<LoginResponse>> DevQuickLoginAsync(DevQuickLoginRequest request, CancellationToken cancellationToken = default)
+    {
+        bool isScoped = request.Role is UserRole.COUNTRY_MANAGER or UserRole.COUNTRY_FINANCE or UserRole.COUNTRY_HR;
+        string? countryCode = isScoped
+            ? (string.IsNullOrWhiteSpace(request.CountryCode) ? "BJ" : request.CountryCode.Trim().ToUpperInvariant())
+            : null;
+
+        User? user = null;
+        if (request.Role == UserRole.COUNTRY_MANAGER && countryCode is not null)
+        {
+            user = await _dbContext.Users
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(u =>
+                    u.Role == UserRole.COUNTRY_MANAGER &&
+                    u.CountryCode == countryCode &&
+                    u.Status != UserStatus.DEACTIVATED,
+                    cancellationToken);
+        }
+
+        string normalizedEmail = $"DEV.{request.Role}{(countryCode is null ? string.Empty : "." + countryCode)}@HAMMER.LOCAL";
+        user ??= await _dbContext.Users
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, cancellationToken);
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        if (user is null)
+        {
+            user = new User
+            {
+                Id = Guid.NewGuid(),
+                FullName = $"Dev {request.Role}{(countryCode is null ? string.Empty : $" ({countryCode})")}",
+                Email = normalizedEmail.ToLowerInvariant(),
+                NormalizedEmail = normalizedEmail,
+                Role = request.Role,
+                CountryCode = countryCode,
+                Status = UserStatus.ACTIVE,
+                AuthProvider = AuthProvider.LOCAL,
+                MfaEnabled = false,
+                MfaEnforced = false,
+                MustChangePassword = false,
+                CreatedBy = "DEV_QUICK_LOGIN",
+                CreatedAtUtc = now,
+                UpdatedAtUtc = now
+            };
+            _dbContext.Users.Add(user);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        else if (user.Status != UserStatus.ACTIVE)
+        {
+            user.Status = UserStatus.ACTIVE;
+            user.UpdatedAtUtc = now;
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        await _audit.WriteAsync(new AuditWriteRequest(
+            "Auth",
+            user.Id.ToString(),
+            "DEV_QUICK_LOGIN",
+            $"Temporary dev quick login as {user.Role} ({user.CountryCode ?? "GLOBAL"}).",
+            user.CountryCode,
+            ActorIdOverride: user.Id,
+            ActorNameOverride: user.FullName,
+            ActorRoleOverride: user.Role.ToString()), cancellationToken);
+
+        return await IssueSessionTokensAsync(user, requiresMfaSetup: false, cancellationToken);
+    }
+
     private async Task<AuthResult<LoginResponse>> IssueSessionTokensAsync(
         User user,
         bool requiresMfaSetup,

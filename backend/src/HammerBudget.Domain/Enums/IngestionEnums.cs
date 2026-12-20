@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace HammerBudget.Domain.Enums;
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum DataSourceChannel
 {
     MANUAL = 1,
@@ -7,6 +10,7 @@ public enum DataSourceChannel
     INTEGRATION = 3
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum IngestionMode
 {
     APPEND = 1,
@@ -14,6 +18,7 @@ public enum IngestionMode
     UPSERT = 3
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum IngestionBatchStatus
 {
     DRY_RUN = 1,
@@ -23,6 +28,7 @@ public enum IngestionBatchStatus
     ROLLED_BACK = 5
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ConnectorType
 {
     QUICKBOOKS = 1,
@@ -33,6 +39,7 @@ public enum ConnectorType
     WEBHOOK_PUSH = 6
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ConnectorHealthStatus
 {
     HEALTHY = 1,
@@ -41,6 +48,7 @@ public enum ConnectorHealthStatus
     UNCONFIGURED = 4
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum SyncTriggerType
 {
     SCHEDULED = 1,
@@ -48,6 +56,7 @@ public enum SyncTriggerType
     WEBHOOK = 3
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum SyncRunStatus
 {
     RUNNING = 1,

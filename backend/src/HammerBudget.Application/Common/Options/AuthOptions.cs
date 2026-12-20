@@ -22,6 +22,7 @@ public class AuthSecurityOptions
     public bool RequireHttpsCookie { get; set; } = true;
     public string CsrfHeaderName { get; set; } = "X-Requested-With";
     public string CsrfHeaderValue { get; set; } = "HammerBudget";
+    public bool EnableDevQuickLogin { get; set; }
 }
 
 public class EncryptionOptions

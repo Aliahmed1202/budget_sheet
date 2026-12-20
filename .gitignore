@@ -33,3 +33,7 @@ secrets/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Backups & TS incremental build info
+backups/
+*.tsbuildinfo

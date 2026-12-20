@@ -35,6 +35,8 @@ public sealed record ResetPasswordRequest(string Token, string NewPassword);
 
 public sealed record EntraCallbackRequest(string Code, string CodeVerifier);
 
+public sealed record DevQuickLoginRequest(UserRole Role, string? CountryCode = "BJ");
+
 public sealed record CurrentUserDto(
     Guid Id,
     string FullName,

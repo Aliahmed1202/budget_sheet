@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace HammerBudget.Domain.Enums;
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ForecastStatus
 {
     DRAFT = 1,
@@ -9,6 +12,7 @@ public enum ForecastStatus
     APPROVED_LOCKED = 5
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum DelegationRequestStatus
 {
     PENDING = 1,
@@ -16,18 +20,21 @@ public enum DelegationRequestStatus
     DECLINED = 3
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum SalesInputMode
 {
     ACTIVITY_DETAIL = 1,
     AVG_PRICE = 2
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum DurationUnit
 {
     DAYS = 1,
     MONTHS = 2
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ResourceAllocationType
 {
     UNASSIGNED = 1,
@@ -35,6 +42,7 @@ public enum ResourceAllocationType
     GA = 3
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ProjectStatus
 {
     ACTIVE = 1,
@@ -42,6 +50,7 @@ public enum ProjectStatus
     CLOSED = 3
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ChangeRequestStatus
 {
     PENDING = 1,
@@ -49,6 +58,7 @@ public enum ChangeRequestStatus
     RETURNED = 3
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum MonthlyCloseStatus
 {
     OPEN = 1,
@@ -57,6 +67,7 @@ public enum MonthlyCloseStatus
     APPROVED_LOCKED = 4
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ActualsSourceSystem
 {
     ERP = 1,
@@ -64,6 +75,7 @@ public enum ActualsSourceSystem
     CSV_FALLBACK = 3
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum FinancialMetricCategory
 {
     SALES = 1,
@@ -86,12 +98,14 @@ public enum QbAccountCategory
     GA = 6
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ExceptionSeverity
 {
     WARNING = 1,
     ERROR = 2
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ExceptionSourceType
 {
     ERP_QB_MISMATCH = 1,
@@ -99,6 +113,7 @@ public enum ExceptionSourceType
     VALIDATION_ERROR = 3
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ExceptionStatus
 {
     OPEN = 1,
@@ -106,6 +121,7 @@ public enum ExceptionStatus
     REJECTED = 3
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum PostCloseAdjustmentStatus
 {
     PENDING = 1,
