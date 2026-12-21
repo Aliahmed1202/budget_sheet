@@ -8,12 +8,26 @@ import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../lib/apiClient';
 import { getDefaultRouteForRole, ROLE_LABELS, type UserRole } from '../../types/auth';
 
-const DEV_ACTORS: { role: UserRole; label: string; scope: string }[] = [
-  { role: 'HIGH_BOARD', label: ROLE_LABELS.HIGH_BOARD, scope: 'Global' },
-  { role: 'COUNTRY_MANAGER', label: ROLE_LABELS.COUNTRY_MANAGER, scope: 'BJ' },
-  { role: 'COUNTRY_FINANCE', label: ROLE_LABELS.COUNTRY_FINANCE, scope: 'BJ' },
-  { role: 'COUNTRY_HR', label: ROLE_LABELS.COUNTRY_HR, scope: 'BJ' },
-  { role: 'SYSTEM_ADMIN', label: ROLE_LABELS.SYSTEM_ADMIN, scope: 'Global' },
+const DEV_COUNTRIES = [
+  { code: 'BJ', name: 'Benin' },
+  { code: 'DZ', name: 'Algeria' },
+  { code: 'BF', name: 'Burkina Faso' },
+  { code: 'CM', name: 'Cameroon' },
+  { code: 'TD', name: 'Chad' },
+  { code: 'CI', name: 'Ivory Coast' },
+  { code: 'GN', name: 'Guinea' },
+  { code: 'NE', name: 'Niger' },
+  { code: 'SN', name: 'Senegal' },
+  { code: 'TG', name: 'Togo' },
+  { code: 'UG', name: 'Uganda' },
+];
+
+const DEV_ACTORS: { role: UserRole; label: string; isGlobal?: boolean }[] = [
+  { role: 'HIGH_BOARD', label: ROLE_LABELS.HIGH_BOARD, isGlobal: true },
+  { role: 'COUNTRY_MANAGER', label: ROLE_LABELS.COUNTRY_MANAGER },
+  { role: 'COUNTRY_FINANCE', label: ROLE_LABELS.COUNTRY_FINANCE },
+  { role: 'COUNTRY_HR', label: ROLE_LABELS.COUNTRY_HR },
+  { role: 'SYSTEM_ADMIN', label: ROLE_LABELS.SYSTEM_ADMIN, isGlobal: true },
 ];
 
 const loginSchema = z.object({
@@ -30,13 +44,14 @@ export function LoginPage() {
   const [mfaChallengeToken, setMfaChallengeToken] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
   const [isSubmittingMfa, setIsSubmittingMfa] = useState(false);
+  const [devCountry, setDevCountry] = useState('BJ');
   const [devRoleLoading, setDevRoleLoading] = useState<UserRole | null>(null);
 
   const handleDevQuickLogin = async (role: UserRole) => {
     setErrorMessage(null);
     setDevRoleLoading(role);
     try {
-      const res = await devQuickLogin(role, 'BJ');
+      const res = await devQuickLogin(role, devCountry);
       if (res.user) {
         navigate(getDefaultRouteForRole(res.user.role));
       }
@@ -201,9 +216,23 @@ export function LoginPage() {
 
         {import.meta.env.DEV && !mfaChallengeToken && (
           <div className="mt-6 border-t border-slate-200 pt-5">
-            <p className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-amber-700">
-              Dev Quick Login (Temporary — Dev Only)
-            </p>
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">
+                Dev Quick Login (Dev Only)
+              </p>
+              <select
+                aria-label="Dev Quick Login Country"
+                value={devCountry}
+                onChange={(e) => setDevCountry(e.target.value)}
+                className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900"
+              >
+                {DEV_COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} — {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {DEV_ACTORS.map((actor) => (
                 <button
@@ -215,7 +244,7 @@ export function LoginPage() {
                 >
                   <span>{devRoleLoading === actor.role ? 'Signing in...' : actor.label}</span>
                   <span className="rounded bg-white px-1.5 py-0.5 text-[10px] text-amber-800">
-                    {actor.scope}
+                    {actor.isGlobal ? 'Global' : devCountry}
                   </span>
                 </button>
               ))}

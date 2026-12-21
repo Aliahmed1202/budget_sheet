@@ -34,6 +34,43 @@ public sealed class MonthlyCloseController : ControllerBase
         CancellationToken cancellationToken) =>
         ToResult(await _monthlyCloseService.SaveActualsAsync(id, request, cancellationToken));
 
+    [HttpPost("{id:guid}/import-qb-pnl")]
+    [RequestSizeLimit(20_000_000)]
+    public async Task<IActionResult> ImportQuickBooksPnl(
+        Guid id,
+        IFormFile? file,
+        CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest("Please upload a non-empty QuickBooks Profit and Loss (.xlsx) file.");
+        }
+
+        if (!file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest("Only .xlsx files are supported.");
+        }
+
+        await using Stream stream = file.OpenReadStream();
+        return ToResult(await _monthlyCloseService.ImportQuickBooksPnlAsync(id, stream, file.FileName, cancellationToken));
+    }
+
+    [HttpGet("{id:guid}/export-template")]
+    public async Task<IActionResult> ExportTemplate(Guid id, CancellationToken cancellationToken)
+    {
+        AuthResult<(byte[] Bytes, string FileName)> result =
+            await _monthlyCloseService.ExportActualsTemplateAsync(id, cancellationToken);
+        if (!result.Succeeded)
+        {
+            return Problem(result.ErrorMessage, statusCode: result.StatusCode);
+        }
+
+        return File(
+            result.Data.Bytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            result.Data.FileName);
+    }
+
     [HttpPost("{id:guid}/reconcile")]
     public async Task<IActionResult> RunReconciliation(Guid id, CancellationToken cancellationToken) =>
         ToResult(await _monthlyCloseService.RunReconciliationAsync(id, cancellationToken));

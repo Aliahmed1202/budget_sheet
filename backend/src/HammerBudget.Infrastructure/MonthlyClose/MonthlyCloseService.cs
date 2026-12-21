@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using ClosedXML.Excel;
 using HammerBudget.Application.Auth;
 using HammerBudget.Application.Common;
 using HammerBudget.Application.Common.Interfaces;
@@ -152,6 +155,402 @@ public sealed class MonthlyCloseService : IMonthlyCloseService
 
         MonthlyCloseEntity refreshed = (await LoadCloseGraphByIdAsync(close.Id, cancellationToken))!;
         return AuthResult<MonthlyCloseWorkspaceDto>.Ok(await BuildWorkspaceDtoAsync(refreshed, cancellationToken));
+    }
+
+    public async Task<AuthResult<MonthlyCloseWorkspaceDto>> ImportQuickBooksPnlAsync(
+        Guid monthlyCloseId,
+        Stream fileStream,
+        string fileName,
+        CancellationToken cancellationToken = default)
+    {
+        if (_currentUser.Role != UserRole.COUNTRY_FINANCE)
+        {
+            return AuthResult<MonthlyCloseWorkspaceDto>.Fail(403, "Only Country Finance can import Monthly Close actuals.");
+        }
+
+        MonthlyCloseEntity? close = await LoadCloseGraphByIdAsync(monthlyCloseId, cancellationToken);
+        if (close is null)
+        {
+            return AuthResult<MonthlyCloseWorkspaceDto>.Fail(404, "Monthly Close not found.");
+        }
+
+        if (!IsCountryAllowed(close.CountryCode))
+        {
+            return AuthResult<MonthlyCloseWorkspaceDto>.Fail(403, $"Forbidden: cannot modify Monthly Close for '{close.CountryCode}'.");
+        }
+
+        if (close.Status is not (MonthlyCloseStatus.OPEN or MonthlyCloseStatus.RETURNED))
+        {
+            return AuthResult<MonthlyCloseWorkspaceDto>.Fail(422, $"Cannot import actuals while Monthly Close is {close.Status}.");
+        }
+
+        using var ms = new MemoryStream();
+        await fileStream.CopyToAsync(ms, cancellationToken);
+        ms.Position = 0;
+
+        using var workbook = new XLWorkbook(ms);
+        IXLWorksheet? ws = workbook.Worksheets.FirstOrDefault(w =>
+            string.Equals(w.Name.Trim(), "Profit and Loss", StringComparison.OrdinalIgnoreCase))
+            ?? workbook.Worksheets.FirstOrDefault();
+
+        if (ws is null)
+        {
+            return AuthResult<MonthlyCloseWorkspaceDto>.Fail(422, "Excel workbook contains no worksheets.");
+        }
+
+        static string NormalizeHeader(string? s) =>
+            string.Join(' ', (s ?? string.Empty).Replace('\u00A0', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+        int lastRow = ws.LastRowUsed()?.RowNumber() ?? 0;
+        int lastCol = ws.LastColumnUsed()?.ColumnNumber() ?? 0;
+        int headerRow = -1;
+        int totalCol = -1;
+
+        for (int r = 1; r <= Math.Min(15, lastRow); r++)
+        {
+            int nonEmptyCount = 0;
+            int foundTotalCol = -1;
+            for (int c = 2; c <= lastCol; c++)
+            {
+                string val = NormalizeHeader(ws.Cell(r, c).GetString());
+                if (!string.IsNullOrEmpty(val))
+                {
+                    nonEmptyCount++;
+                    if (string.Equals(val, "TOTAL", StringComparison.OrdinalIgnoreCase))
+                    {
+                        foundTotalCol = c;
+                    }
+                }
+            }
+            if (foundTotalCol > 2 && nonEmptyCount >= 2)
+            {
+                headerRow = r;
+                totalCol = foundTotalCol;
+                break;
+            }
+        }
+
+        if (headerRow < 0)
+        {
+            return AuthResult<MonthlyCloseWorkspaceDto>.Fail(422, "Could not locate QuickBooks class header row with TOTAL column.");
+        }
+
+        List<Project> projects = await _dbContext.Projects
+            .AsNoTracking()
+            .Where(p => p.CountryCode == close.CountryCode && !p.IsDeleted)
+            .ToListAsync(cancellationToken);
+
+        Dictionary<string, QbAccountCategory> qbCategories = await _dbContext.QbAccounts
+            .AsNoTracking()
+            .ToDictionaryAsync(a => a.Code.Trim(), a => a.Category, StringComparer.OrdinalIgnoreCase, cancellationToken);
+
+        // Map column index -> ProjectId (null = Company / G&A)
+        var colProjectMap = new Dictionary<int, Guid?>();
+        for (int c = 2; c < totalCol; c++)
+        {
+            string hdr = NormalizeHeader(ws.Cell(headerRow, c).GetString());
+            if (string.IsNullOrEmpty(hdr)) continue;
+
+            Match numMatch = Regex.Match(hdr, @"^(\d+)\b");
+            string prefix = numMatch.Success ? numMatch.Groups[1].Value : string.Empty;
+
+            if (prefix == "400"
+                || hdr.Contains("management", StringComparison.OrdinalIgnoreCase)
+                || hdr.Contains("managment", StringComparison.OrdinalIgnoreCase)
+                || hdr.Contains("g&a", StringComparison.OrdinalIgnoreCase))
+            {
+                colProjectMap[c] = null;
+                continue;
+            }
+
+            Match codeBracket = Regex.Match(hdr, @"\[([^\]]+)\]\s*$");
+            Project? matched = codeBracket.Success
+                ? projects.FirstOrDefault(p =>
+                    string.Equals(p.Code.Trim(), codeBracket.Groups[1].Value.Trim(), StringComparison.OrdinalIgnoreCase))
+                : null;
+
+            matched ??= projects.FirstOrDefault(p =>
+                string.Equals(NormalizeHeader(p.QbCostCenter), hdr, StringComparison.OrdinalIgnoreCase));
+
+            if (matched is null && !string.IsNullOrEmpty(prefix))
+            {
+                matched = projects.FirstOrDefault(p =>
+                {
+                    string cc = NormalizeHeader(p.QbCostCenter);
+                    return string.Equals(cc, prefix, StringComparison.OrdinalIgnoreCase)
+                        || cc.StartsWith(prefix + " ", StringComparison.OrdinalIgnoreCase);
+                });
+            }
+
+            if (matched is not null)
+            {
+                colProjectMap[c] = matched.Id;
+            }
+        }
+
+        if (colProjectMap.Count == 0)
+        {
+            return AuthResult<MonthlyCloseWorkspaceDto>.Fail(422, "No QuickBooks class columns matched any project or Company / G&A.");
+        }
+
+        static bool TryReadCellDecimal(IXLCell cell, out decimal value)
+        {
+            if (cell.TryGetValue(out decimal d))
+            {
+                value = d;
+                return true;
+            }
+            string raw = cell.GetString().Replace(",", string.Empty).Trim();
+            return decimal.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out value);
+        }
+
+        if (close.ActualsRecords.Count > 0)
+        {
+            _dbContext.ActualsRecords.RemoveRange(close.ActualsRecords);
+            close.ActualsRecords.Clear();
+        }
+
+        string section = string.Empty;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        int importedCount = 0;
+
+        for (int r = headerRow + 1; r <= lastRow; r++)
+        {
+            string rawLabel = ws.Cell(r, 1).GetString().Replace('\u00A0', ' ');
+            string label = rawLabel.Trim();
+            if (string.IsNullOrEmpty(label)) continue;
+
+            if (string.Equals(label, "Income", StringComparison.OrdinalIgnoreCase)) { section = "INCOME"; continue; }
+            if (string.Equals(label, "Cost of Sales", StringComparison.OrdinalIgnoreCase)) { section = "COGS"; continue; }
+            if (string.Equals(label, "Expenses", StringComparison.OrdinalIgnoreCase)) { section = "GA"; continue; }
+            if (string.Equals(label, "Other Expenses", StringComparison.OrdinalIgnoreCase)) { section = "OTHER"; continue; }
+
+            if (label.StartsWith("Total ", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(label, "Gross Profit", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(label, "Net Operating Income", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(label, "Net Other Income", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(label, "Net Income", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            Match qbMatch = Regex.Match(label, @"^(\d{3,6})\b");
+            if (!qbMatch.Success || string.IsNullOrEmpty(section)) continue;
+            string qbCode = qbMatch.Groups[1].Value;
+
+            foreach (var (colIdx, projectId) in colProjectMap)
+            {
+                if (!TryReadCellDecimal(ws.Cell(r, colIdx), out decimal amt) || amt == 0m) continue;
+
+                FinancialMetricCategory metricCat = section switch
+                {
+                    "INCOME" => FinancialMetricCategory.SALES,
+                    "OTHER" => FinancialMetricCategory.OTHER_OPEX,
+                    "GA" => FinancialMetricCategory.GA,
+                    "COGS" when projectId is null => FinancialMetricCategory.GA,
+                    "COGS" => qbCategories.TryGetValue(qbCode, out QbAccountCategory qbCat)
+                        ? qbCat switch
+                        {
+                            QbAccountCategory.RESOURCES => FinancialMetricCategory.COGS_RESOURCES,
+                            QbAccountCategory.SUBCO => FinancialMetricCategory.COGS_SUBCO,
+                            QbAccountCategory.MATERIAL => FinancialMetricCategory.COGS_MATERIALS,
+                            QbAccountCategory.MISC => FinancialMetricCategory.COGS_MISC,
+                            _ => FinancialMetricCategory.COGS_OTHER
+                        }
+                        : FinancialMetricCategory.COGS_OTHER,
+                    _ => FinancialMetricCategory.COGS_OTHER
+                };
+
+                ActualsRecord entity = new()
+                {
+                    Id = Guid.NewGuid(),
+                    MonthlyCloseId = close.Id,
+                    ProjectId = projectId,
+                    SourceSystem = ActualsSourceSystem.QUICKBOOKS,
+                    QbAccountCode = qbCode,
+                    MetricCategory = metricCat,
+                    AmountLocal = Math.Round(amt, 2),
+                    ExternalReference = fileName.Length > 120 ? fileName[..120] : fileName,
+                    Source = DataSourceChannel.EXCEL,
+                    ImportedBy = _currentUser.Email,
+                    ImportedAtUtc = now
+                };
+                close.ActualsRecords.Add(entity);
+                _dbContext.ActualsRecords.Add(entity);
+                importedCount++;
+            }
+        }
+
+        close.LastQbSyncAtUtc = now;
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await _audit.WriteAsync(new AuditWriteRequest(
+            EntityType: "MonthlyClose",
+            EntityId: close.Id.ToString(),
+            Action: "MONTHLY_ACTUALS_QB_PNL_IMPORTED",
+            Details: $"Imported {importedCount} QB P&L actuals lines from '{fileName}' for {close.CountryCode} {close.FiscalYear}-{close.MonthIndex:00}",
+            CountryCode: close.CountryCode), cancellationToken);
+
+        MonthlyCloseEntity refreshed = (await LoadCloseGraphByIdAsync(close.Id, cancellationToken))!;
+        return AuthResult<MonthlyCloseWorkspaceDto>.Ok(await BuildWorkspaceDtoAsync(refreshed, cancellationToken));
+    }
+
+    public async Task<AuthResult<(byte[] Bytes, string FileName)>> ExportActualsTemplateAsync(
+        Guid monthlyCloseId,
+        CancellationToken cancellationToken = default)
+    {
+        MonthlyCloseEntity? close = await LoadCloseGraphByIdAsync(monthlyCloseId, cancellationToken);
+        if (close is null)
+        {
+            return AuthResult<(byte[] Bytes, string FileName)>.Fail(404, "Monthly Close not found.");
+        }
+
+        if (!IsCountryAllowed(close.CountryCode))
+        {
+            return AuthResult<(byte[] Bytes, string FileName)>.Fail(403, $"Forbidden: cannot export template for '{close.CountryCode}'.");
+        }
+
+        Country? country = await _dbContext.Countries
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.CountryCode == close.CountryCode, cancellationToken);
+
+        List<Project> projects = await _dbContext.Projects
+            .AsNoTracking()
+            .Where(p => p.CountryCode == close.CountryCode && !p.IsDeleted)
+            .ToListAsync(cancellationToken);
+        projects = projects.OrderBy(p => p.Code, NaturalStringComparer.Instance).ToList();
+
+        List<QbAccount> qbAccounts = await _dbContext.QbAccounts
+            .AsNoTracking()
+            .Where(q => q.IsActive)
+            .OrderBy(q => q.SortOrder)
+            .ToListAsync(cancellationToken);
+
+        List<ForecastGaLine> gaLines = await _dbContext.ForecastGaLines
+            .AsNoTracking()
+            .Include(g => g.Forecast)
+            .Where(g => !g.IsDeleted
+                && g.Forecast != null
+                && g.Forecast.CountryCode == close.CountryCode
+                && g.Forecast.FiscalYear == close.FiscalYear)
+            .ToListAsync(cancellationToken);
+
+        var dupCostCenters = projects
+            .GroupBy(p => (p.QbCostCenter ?? string.Empty).Trim(), StringComparer.OrdinalIgnoreCase)
+            .Where(g => !string.IsNullOrEmpty(g.Key) && g.Count() > 1)
+            .Select(g => g.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        using var workbook = new XLWorkbook();
+        IXLWorksheet ws = workbook.Worksheets.Add("Profit and Loss");
+
+        string countryTitle = (country?.Name ?? close.CountryCode).ToUpperInvariant();
+        string monthName = new DateTime(close.FiscalYear, Math.Clamp(close.MonthIndex, 1, 12), 1)
+            .ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+
+        ws.Cell(1, 1).Value = $"HAMMER {countryTitle}";
+        ws.Cell(1, 1).Style.Font.Bold = true;
+        ws.Cell(1, 1).Style.Font.FontSize = 13;
+        ws.Cell(2, 1).Value = "Profit and Loss";
+        ws.Cell(2, 1).Style.Font.Bold = true;
+        ws.Cell(3, 1).Value = monthName;
+        ws.Cell(3, 1).Style.Font.Italic = true;
+
+        int col = 2;
+        foreach (Project p in projects)
+        {
+            string cc = string.IsNullOrWhiteSpace(p.QbCostCenter) ? $"{p.Code} {p.Name}" : p.QbCostCenter.Trim();
+            string header = dupCostCenters.Contains(cc) ? $"{cc} [{p.Code}]" : cc;
+            ws.Cell(5, col).Value = header;
+            ws.Cell(5, col).Style.Font.Bold = true;
+            ws.Cell(5, col).Style.Fill.BackgroundColor = XLColor.FromHtml("#EEF2FF");
+            ws.Cell(5, col).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+            col++;
+        }
+
+        int gaCol = col++;
+        ws.Cell(5, gaCol).Value = "400 Management";
+        ws.Cell(5, gaCol).Style.Font.Bold = true;
+        ws.Cell(5, gaCol).Style.Fill.BackgroundColor = XLColor.FromHtml("#FEF3C7");
+        ws.Cell(5, gaCol).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+
+        int totalCol = col;
+        ws.Cell(5, totalCol).Value = "TOTAL";
+        ws.Cell(5, totalCol).Style.Font.Bold = true;
+        ws.Cell(5, totalCol).Style.Fill.BackgroundColor = XLColor.FromHtml("#E2E8F0");
+        ws.Cell(5, totalCol).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+
+        string firstDataColLetter = ws.Column(2).ColumnLetter();
+        string lastDataColLetter = ws.Column(gaCol).ColumnLetter();
+
+        int row = 6;
+        void WriteSectionHeader(string title)
+        {
+            ws.Cell(row, 1).Value = title;
+            ws.Cell(row, 1).Style.Font.Bold = true;
+            ws.Cell(row, 1).Style.Fill.BackgroundColor = XLColor.FromHtml("#F8FAFC");
+            row++;
+        }
+
+        void WriteAccountRow(string label)
+        {
+            ws.Cell(row, 1).Value = label;
+            ws.Cell(row, totalCol).FormulaA1 = $"=SUM({firstDataColLetter}{row}:{lastDataColLetter}{row})";
+            ws.Cell(row, totalCol).Style.Font.Bold = true;
+            ws.Range(row, 2, row, totalCol).Style.NumberFormat.Format = "#,##0.00";
+            row++;
+        }
+
+        WriteSectionHeader("Income");
+        WriteAccountRow("   1001 Sales Revenue");
+        WriteAccountRow("   1003 OTHER INCOME");
+
+        WriteSectionHeader("Cost of Sales");
+        foreach (QbAccount qb in qbAccounts)
+        {
+            WriteAccountRow($"      {qb.Code} {qb.Name}");
+        }
+
+        WriteSectionHeader("Expenses");
+        var distinctGa = gaLines
+            .Where(g => !string.IsNullOrWhiteSpace(g.QbAccountCode) && g.QbAccountCode.Trim().All(char.IsDigit))
+            .GroupBy(g => g.QbAccountCode.Trim())
+            .Select(g => (Code: g.Key, Name: g.First().Category))
+            .OrderBy(x => x.Code, NaturalStringComparer.Instance)
+            .ToList();
+
+        if (distinctGa.Count == 0)
+        {
+            distinctGa =
+            [
+                ("30152", "Financial audit expenses"),
+                ("30192", "Medical insurance Expenses"),
+                ("30291", "Office rent expenses"),
+                ("3030", "Salaries Expenses"),
+            ];
+        }
+
+        foreach (var (code, name) in distinctGa)
+        {
+            WriteAccountRow($"      {code} {name}");
+        }
+
+        WriteSectionHeader("Other Expenses");
+        WriteAccountRow("   2040 Depreciation Expenses");
+        WriteAccountRow("   77000 Exchange Gain or Loss");
+        WriteAccountRow("   9001 Bank Interest");
+
+        ws.SheetView.Freeze(5, 1);
+        ws.Column(1).Width = 40;
+        for (int c = 2; c <= totalCol; c++)
+        {
+            ws.Column(c).Width = 22;
+        }
+
+        using var outMs = new MemoryStream();
+        workbook.SaveAs(outMs);
+        string fileName = $"Hammer_{close.CountryCode}_Actuals_Template_{close.FiscalYear}_{close.MonthIndex:00}.xlsx";
+        return AuthResult<(byte[] Bytes, string FileName)>.Ok((outMs.ToArray(), fileName));
     }
 
     public async Task<AuthResult<MonthlyCloseWorkspaceDto>> RunReconciliationAsync(

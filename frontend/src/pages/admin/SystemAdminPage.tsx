@@ -87,6 +87,9 @@ export function SystemAdminPage() {
   >({});
   const [integrity, setIntegrity] = useState<AuditIntegrityResult | null>(null);
   const [overrideComments, setOverrideComments] = useState<Record<string, string>>({});
+  const [newQbCode, setNewQbCode] = useState('');
+  const [newQbName, setNewQbName] = useState('');
+  const [newQbCategory, setNewQbCategory] = useState<'RESOURCES' | 'SUBCO' | 'MATERIAL' | 'OTHERS' | 'MISC'>('OTHERS');
   const [banner, setBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const { data: taxOverrides = [] } = useQuery({
@@ -154,6 +157,31 @@ export function SystemAdminPage() {
     queryKey: ['ref-qb'],
     enabled: tab === 'catalogs',
     queryFn: () => apiRequest<QbAccountDto[]>('/api/v1/reference/qb-accounts'),
+  });
+
+  const upsertQbMutation = useMutation({
+    mutationFn: () =>
+      apiRequest('/api/v1/admin/reference/qb-accounts', {
+        method: 'POST',
+        body: JSON.stringify({
+          code: newQbCode.trim(),
+          name: newQbName.trim(),
+          category: newQbCategory,
+        }),
+      }),
+    onSuccess: () => {
+      setBanner({ type: 'success', text: `Saved QuickBooks account ${newQbCode.trim()}.` });
+      setNewQbCode('');
+      setNewQbName('');
+      void queryClient.invalidateQueries({ queryKey: ['ref-qb'] });
+      void queryClient.invalidateQueries({ queryKey: ['ref-qb-accounts'] });
+    },
+    onError: (err) => {
+      setBanner({
+        type: 'error',
+        text: err instanceof ApiError ? err.message : 'Failed to save QuickBooks account.',
+      });
+    },
   });
 
   const { data: rateCard = [] } = useQuery({
@@ -585,6 +613,51 @@ export function SystemAdminPage() {
             <h2 className="mb-3 text-base font-semibold text-slate-900">
               QuickBooks Accounts ({qbAccounts.length})
             </h2>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newQbCode.trim() || !newQbName.trim()) return;
+                upsertQbMutation.mutate();
+              }}
+              className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs"
+            >
+              <input
+                type="text"
+                placeholder="QB Code (e.g. 30193)"
+                value={newQbCode}
+                onChange={(e) => setNewQbCode(e.target.value)}
+                className="w-28 rounded border border-slate-200 bg-white px-2 py-1 font-mono"
+              />
+              <input
+                type="text"
+                placeholder="Account Name"
+                value={newQbName}
+                onChange={(e) => setNewQbName(e.target.value)}
+                className="min-w-[160px] flex-1 rounded border border-slate-200 bg-white px-2 py-1"
+              />
+              <select
+                value={newQbCategory}
+                onChange={(e) =>
+                  setNewQbCategory(
+                    e.target.value as 'RESOURCES' | 'SUBCO' | 'MATERIAL' | 'OTHERS' | 'MISC',
+                  )
+                }
+                className="rounded border border-slate-200 bg-white px-2 py-1"
+              >
+                <option value="RESOURCES">RESOURCES</option>
+                <option value="SUBCO">SUBCO</option>
+                <option value="MATERIAL">MATERIAL</option>
+                <option value="OTHERS">OTHERS</option>
+                <option value="MISC">MISC</option>
+              </select>
+              <button
+                type="submit"
+                disabled={!newQbCode.trim() || !newQbName.trim() || upsertQbMutation.isPending}
+                className="rounded bg-indigo-600 px-3 py-1 font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+              >
+                + Add QB Account
+              </button>
+            </form>
             <div className="max-h-96 overflow-y-auto">
               <table className="min-w-full divide-y divide-slate-200 text-xs">
                 <thead className="bg-slate-50 text-left font-semibold uppercase text-slate-600">

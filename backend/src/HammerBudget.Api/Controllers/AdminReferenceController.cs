@@ -9,6 +9,13 @@ namespace HammerBudget.Api.Controllers;
 
 public sealed record UpdateTaxFxRequest(decimal FxRateToUsd, decimal VatRate, decimal WhtRate);
 
+public sealed record UpsertQbAccountRequest(
+    string Code,
+    string Name,
+    QbAccountCategory Category,
+    string ColorGroup = "Yellow",
+    bool IsActive = true);
+
 [ApiController]
 [Authorize(Roles = "SYSTEM_ADMIN")]
 [Route("api/v1/admin/reference")]
@@ -101,6 +108,67 @@ public sealed class AdminReferenceController : ControllerBase
             rate.VatRate,
             rate.WhtRate,
             rate.UpdatedAtUtc
+        });
+    }
+
+    [HttpPost("qb-accounts")]
+    public async Task<IActionResult> UpsertQbAccount(
+        [FromBody] UpsertQbAccountRequest request,
+        CancellationToken cancellationToken)
+    {
+        string code = (request.Code ?? string.Empty).Trim();
+        string name = (request.Name ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(name))
+        {
+            return Problem("Code and Name are required.", statusCode: 422);
+        }
+
+        QbAccount? existing = await _dbContext.QbAccounts
+            .FirstOrDefaultAsync(q => q.Code == code, cancellationToken);
+
+        if (existing is null)
+        {
+            int maxSort = await _dbContext.QbAccounts.AnyAsync(cancellationToken)
+                ? await _dbContext.QbAccounts.MaxAsync(q => q.SortOrder, cancellationToken)
+                : 0;
+            existing = new QbAccount
+            {
+                Code = code,
+                Name = name,
+                DisplayName = $"{code} {name}",
+                Category = request.Category,
+                ColorGroup = string.IsNullOrWhiteSpace(request.ColorGroup) ? "Yellow" : request.ColorGroup.Trim(),
+                SortOrder = maxSort + 1,
+                IsActive = request.IsActive
+            };
+            _dbContext.QbAccounts.Add(existing);
+        }
+        else
+        {
+            existing.Name = name;
+            existing.DisplayName = $"{code} {name}";
+            existing.Category = request.Category;
+            existing.ColorGroup = string.IsNullOrWhiteSpace(request.ColorGroup) ? existing.ColorGroup : request.ColorGroup.Trim();
+            existing.IsActive = request.IsActive;
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await _audit.WriteAsync(new AuditWriteRequest(
+            EntityType: "QbAccount",
+            EntityId: existing.Code,
+            Action: "QB_ACCOUNT_UPSERTED",
+            Details: $"Upserted QB account {existing.Code} ({existing.Name}, {existing.Category})"), cancellationToken);
+
+        return Ok(new
+        {
+            existing.Code,
+            existing.Name,
+            existing.DisplayName,
+            Category = existing.Category.ToString(),
+            existing.ColorGroup,
+            existing.SortOrder,
+            existing.IsActive
         });
     }
 }
