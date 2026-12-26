@@ -60,7 +60,7 @@ jobs:
     environment: ${{ inputs.environment }}
     steps:
       - name: Download Release Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: hammer-budget-release
           path: release-pkg
